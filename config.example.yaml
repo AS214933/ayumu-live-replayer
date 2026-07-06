@@ -1,9 +1,20 @@
 ingest:
-  listen: rtmp://0.0.0.0:1935/live/input
+  listen: rtmp://0.0.0.0:1935/live
+  auth:
+    enabled: true
+    stream_key: change-me-stream-key
 
 outputs:
-  - rtmp://127.0.0.1:1936/live/out1
-  - rtmp://127.0.0.1:1937/live/out2
+  - url: rtmp://127.0.0.1:1936/live
+    auth:
+      enabled: true
+      stream_key: output-stream-key-1
+  - url: rtmp://127.0.0.1:1937/live
+    auth:
+      enabled: true
+      username: output-user
+      password: output-password
+      stream_key: output-stream-key-2
 
 fallback:
   mode: image_audio

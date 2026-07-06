@@ -14,7 +14,7 @@ func BuildLiveArgs(cfg *config.Config) []string {
 	args = append(args,
 		"-listen", "1",
 		"-timeout", strconv.Itoa(int(cfg.Timeouts.NoProgress.Duration.Seconds())),
-		"-i", cfg.Ingest.Listen,
+		"-i", cfg.Ingest.ListenURL(),
 	)
 	args = append(args, encodeArgs(cfg, "0:v:0", "0:a:0?")...)
 	args = append(args, teeArgs(cfg)...)
@@ -106,7 +106,7 @@ func teeArgs(cfg *config.Config) []string {
 		"-f", "tee",
 		"-use_fifo", "1",
 		"-fifo_options", fifoOptions(cfg.Retry.RecoveryWait.Duration),
-		BuildTeeOutput(cfg.Outputs),
+		BuildTeeOutput(cfg.OutputPushURLs()),
 	}
 }
 

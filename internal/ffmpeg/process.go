@@ -21,7 +21,7 @@ type Process struct {
 	once   sync.Once
 }
 
-func StartProcess(ctx context.Context, name string, exe string, args []string, logger *log.Logger, progress chan<- ProgressEvent) (*Process, error) {
+func StartProcess(ctx context.Context, name string, exe string, args []string, logger *log.Logger, progress chan<- ProgressEvent, redactValues ...string) (*Process, error) {
 	cmd := exec.CommandContext(ctx, exe, args...)
 	applyProcessGroup(cmd)
 
@@ -35,7 +35,7 @@ func StartProcess(ctx context.Context, name string, exe string, args []string, l
 	}
 
 	if logger != nil {
-		logger.Printf("starting %s: %s %s", name, exe, strings.Join(args, " "))
+		logger.Printf("starting %s: %s %s", name, exe, redactText(strings.Join(args, " "), redactValues))
 	}
 	if err := cmd.Start(); err != nil {
 		return nil, err
@@ -49,7 +49,7 @@ func StartProcess(ctx context.Context, name string, exe string, args []string, l
 	}
 
 	go scanProgress(stdout, progress, logger, name)
-	go scanLog(stderr, logger, name)
+	go scanLog(stderr, logger, name, redactValues)
 	go func() {
 		err := cmd.Wait()
 		p.done <- err
@@ -123,17 +123,27 @@ func scanProgress(r io.Reader, progress chan<- ProgressEvent, logger *log.Logger
 	}
 }
 
-func scanLog(r io.Reader, logger *log.Logger, name string) {
+func scanLog(r io.Reader, logger *log.Logger, name string, redactValues []string) {
 	if logger == nil {
 		return
 	}
 	scanner := bufio.NewScanner(r)
 	for scanner.Scan() {
-		logger.Printf("[%s] %s", name, scanner.Text())
+		logger.Printf("[%s] %s", name, redactText(scanner.Text(), redactValues))
 	}
 	if err := scanner.Err(); err != nil {
 		logger.Printf("WARN: scan %s log: %v", name, err)
 	}
+}
+
+func redactText(text string, values []string) string {
+	for _, value := range values {
+		if value == "" {
+			continue
+		}
+		text = strings.ReplaceAll(text, value, "***")
+	}
+	return text
 }
 
 func normalizeProcessExit(err error) error {

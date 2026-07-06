@@ -50,7 +50,7 @@ func (s *Supervisor) Run(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("build fallback args: %w", err)
 		}
-		proc, err := ffmpeg.StartProcess(ctx, "fallback", s.cfg.FFmpeg.FFmpegPath, args, s.logger, nil)
+		proc, err := ffmpeg.StartProcess(ctx, "fallback", s.cfg.FFmpeg.FFmpegPath, args, s.logger, nil, s.cfg.SecretValues()...)
 		if err != nil {
 			return fmt.Errorf("start fallback: %w", err)
 		}
@@ -77,7 +77,7 @@ func (s *Supervisor) Run(ctx context.Context) error {
 
 		progress := make(chan ffmpeg.ProgressEvent, 64)
 		liveArgs := ffmpeg.BuildLiveArgs(s.cfg)
-		liveProc, err := ffmpeg.StartProcess(ctx, "live-listener", s.cfg.FFmpeg.FFmpegPath, liveArgs, s.logger, progress)
+		liveProc, err := ffmpeg.StartProcess(ctx, "live-listener", s.cfg.FFmpeg.FFmpegPath, liveArgs, s.logger, progress, s.cfg.SecretValues()...)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil
