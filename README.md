@@ -35,15 +35,15 @@ fallback:
   mode: image_audio
   image_audio:
     image: ./media/standby.png
-    audio_dir: ./media/audio
+    audio_file: ./media/standby.mp3
 ```
 
 Fallback mode is selected at startup:
 
-- `image_audio`: loop one image as video and loop all supported audio files in `audio_dir`
+- `image_audio`: loop one image as video and loop one audio file from `audio_file`
 - `video_dir`: loop all supported video files in `video_dir`
 
-Audio files are sorted by file name. Video files are sorted by file name. Generated concat playlists are written to a temporary directory.
+Video files are sorted by file name. Generated video concat playlists are written to a temporary directory.
 
 ## RTMP Ingest Auth
 

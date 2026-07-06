@@ -103,8 +103,8 @@ type FallbackConfig struct {
 }
 
 type ImageAudioFallback struct {
-	Image    string `yaml:"image"`
-	AudioDir string `yaml:"audio_dir"`
+	Image     string `yaml:"image"`
+	AudioFile string `yaml:"audio_file"`
 }
 
 type VideoDirFallback struct {
@@ -203,6 +203,9 @@ func (c *Config) Validate() ([]string, error) {
 	c.Encode.VideoBitrate = strings.TrimSpace(c.Encode.VideoBitrate)
 	c.Encode.AudioBitrate = strings.TrimSpace(c.Encode.AudioBitrate)
 	c.Encode.Preset = strings.TrimSpace(c.Encode.Preset)
+	c.Fallback.ImageAudio.Image = strings.TrimSpace(c.Fallback.ImageAudio.Image)
+	c.Fallback.ImageAudio.AudioFile = strings.TrimSpace(c.Fallback.ImageAudio.AudioFile)
+	c.Fallback.VideoDir.Dir = strings.TrimSpace(c.Fallback.VideoDir.Dir)
 	c.FFmpeg.FFmpegPath = strings.TrimSpace(c.FFmpeg.FFmpegPath)
 	c.FFmpeg.FFprobePath = strings.TrimSpace(c.FFmpeg.FFprobePath)
 
@@ -245,14 +248,14 @@ func (c *Config) Validate() ([]string, error) {
 
 	switch c.Fallback.Mode {
 	case FallbackImageAudio:
-		if strings.TrimSpace(c.Fallback.ImageAudio.Image) == "" {
+		if c.Fallback.ImageAudio.Image == "" {
 			return warnings, errors.New("fallback.image_audio.image is required when mode is image_audio")
 		}
-		if strings.TrimSpace(c.Fallback.ImageAudio.AudioDir) == "" {
-			return warnings, errors.New("fallback.image_audio.audio_dir is required when mode is image_audio")
+		if c.Fallback.ImageAudio.AudioFile == "" {
+			return warnings, errors.New("fallback.image_audio.audio_file is required when mode is image_audio")
 		}
 	case FallbackVideoDir:
-		if strings.TrimSpace(c.Fallback.VideoDir.Dir) == "" {
+		if c.Fallback.VideoDir.Dir == "" {
 			return warnings, errors.New("fallback.video_dir.dir is required when mode is video_dir")
 		}
 	default:

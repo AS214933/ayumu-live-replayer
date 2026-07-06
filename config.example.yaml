@@ -20,7 +20,7 @@ fallback:
   mode: image_audio
   image_audio:
     image: ./media/standby.png
-    audio_dir: ./media/audio
+    audio_file: ./media/standby.mp3
   video_dir:
     dir: ./media/videos
 

@@ -14,7 +14,7 @@ fallback:
   mode: image_audio
   image_audio:
     image: standby.png
-    audio_dir: audio
+    audio_file: standby.mp3
 `))
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
@@ -79,6 +79,23 @@ fallback:
 	}
 }
 
+func TestLoadRejectsMissingImageAudioFile(t *testing.T) {
+	_, _, err := Load([]byte(`
+outputs:
+  - rtmp://127.0.0.1/live/out
+fallback:
+  mode: image_audio
+  image_audio:
+    image: standby.png
+`))
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if !strings.Contains(err.Error(), "fallback.image_audio.audio_file") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
 func TestIngestAuthBuildsEffectiveListenURL(t *testing.T) {
 	cfg, _, err := Load([]byte(`
 ingest:
@@ -92,7 +109,7 @@ fallback:
   mode: image_audio
   image_audio:
     image: standby.png
-    audio_dir: audio
+    audio_file: standby.mp3
 `))
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
@@ -118,7 +135,7 @@ fallback:
   mode: image_audio
   image_audio:
     image: standby.png
-    audio_dir: audio
+    audio_file: standby.mp3
 `))
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
@@ -141,7 +158,7 @@ fallback:
   mode: image_audio
   image_audio:
     image: standby.png
-    audio_dir: audio
+    audio_file: standby.mp3
 `))
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
@@ -176,7 +193,7 @@ fallback:
   mode: image_audio
   image_audio:
     image: standby.png
-    audio_dir: audio
+    audio_file: standby.mp3
 `))
 	if err != nil {
 		t.Fatalf("Load() error = %v", err)
@@ -197,7 +214,7 @@ fallback:
   mode: image_audio
   image_audio:
     image: standby.png
-    audio_dir: audio
+    audio_file: standby.mp3
 `))
 	if err == nil {
 		t.Fatal("expected error")

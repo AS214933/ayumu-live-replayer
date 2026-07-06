@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/xiexilin/ayumu-live-replayer/internal/config"
 	"github.com/xiexilin/ayumu-live-replayer/internal/ffmpeg"
@@ -19,12 +20,15 @@ func ValidateMedia(cfg *config.Config) error {
 		if info.IsDir() {
 			return fmt.Errorf("fallback image is a directory: %s", cfg.Fallback.ImageAudio.Image)
 		}
-		files, err := ffmpeg.ScanSupportedFiles(cfg.Fallback.ImageAudio.AudioDir, ffmpeg.SupportedAudioExts)
+		info, err = os.Stat(cfg.Fallback.ImageAudio.AudioFile)
 		if err != nil {
-			return fmt.Errorf("scan audio_dir: %w", err)
+			return fmt.Errorf("fallback audio_file: %w", err)
 		}
-		if len(files) == 0 {
-			return fmt.Errorf("audio_dir contains no supported audio files: %s", cfg.Fallback.ImageAudio.AudioDir)
+		if info.IsDir() {
+			return fmt.Errorf("fallback audio_file is a directory: %s", cfg.Fallback.ImageAudio.AudioFile)
+		}
+		if _, ok := ffmpeg.SupportedAudioExts[strings.ToLower(filepath.Ext(cfg.Fallback.ImageAudio.AudioFile))]; !ok {
+			return fmt.Errorf("fallback audio_file has unsupported extension: %s", cfg.Fallback.ImageAudio.AudioFile)
 		}
 	case config.FallbackVideoDir:
 		files, err := ffmpeg.ScanSupportedFiles(cfg.Fallback.VideoDir.Dir, ffmpeg.SupportedVideoExts)
@@ -43,15 +47,7 @@ func ValidateMedia(cfg *config.Config) error {
 func buildFallbackSourceArgs(cfg *config.Config, tempDir string, localOutputs []string) ([]string, error) {
 	switch cfg.Fallback.Mode {
 	case config.FallbackImageAudio:
-		files, err := ffmpeg.ScanSupportedFiles(cfg.Fallback.ImageAudio.AudioDir, ffmpeg.SupportedAudioExts)
-		if err != nil {
-			return nil, err
-		}
-		playlist := filepath.Join(tempDir, "audio.ffconcat")
-		if err := ffmpeg.WriteConcatPlaylist(files, playlist); err != nil {
-			return nil, err
-		}
-		return ffmpeg.BuildImageAudioSourceArgs(cfg, playlist, localOutputs), nil
+		return ffmpeg.BuildImageAudioSourceArgs(cfg, localOutputs), nil
 	case config.FallbackVideoDir:
 		files, err := ffmpeg.ScanSupportedFiles(cfg.Fallback.VideoDir.Dir, ffmpeg.SupportedVideoExts)
 		if err != nil {

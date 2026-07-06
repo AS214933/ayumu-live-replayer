@@ -14,7 +14,7 @@ func testConfig() *config.Config {
 		{URL: "rtmp://127.0.0.1/live/b"},
 	}
 	cfg.Fallback.ImageAudio.Image = "standby.png"
-	cfg.Fallback.ImageAudio.AudioDir = "audio"
+	cfg.Fallback.ImageAudio.AudioFile = "standby.mp3"
 	return cfg
 }
 
@@ -91,9 +91,15 @@ func TestRedactText(t *testing.T) {
 
 func TestBuildFallbackArgs(t *testing.T) {
 	cfg := testConfig()
-	imageAudio := strings.Join(BuildImageAudioSourceArgs(cfg, "audio.ffconcat", []string{"udp://127.0.0.1:15000?pkt_size=1316"}), " ")
+	imageAudio := strings.Join(BuildImageAudioSourceArgs(cfg, []string{"udp://127.0.0.1:15000?pkt_size=1316"}), " ")
 	if !strings.Contains(imageAudio, "-loop 1") || !strings.Contains(imageAudio, "-stream_loop -1") {
 		t.Fatalf("image audio args missing loop controls: %s", imageAudio)
+	}
+	if !strings.Contains(imageAudio, "standby.mp3") {
+		t.Fatalf("image audio args missing audio file: %s", imageAudio)
+	}
+	if strings.Contains(imageAudio, "-f concat") || strings.Contains(imageAudio, "audio.ffconcat") {
+		t.Fatalf("image audio args should not use concat playlist: %s", imageAudio)
 	}
 
 	video := strings.Join(BuildVideoDirSourceArgs(cfg, "video.ffconcat", []string{"udp://127.0.0.1:15000?pkt_size=1316"}), " ")

@@ -20,7 +20,7 @@ func BuildLiveSourceArgs(cfg *config.Config, localOutputs []string) []string {
 	return args
 }
 
-func BuildImageAudioSourceArgs(cfg *config.Config, audioPlaylist string, localOutputs []string) []string {
+func BuildImageAudioSourceArgs(cfg *config.Config, localOutputs []string) []string {
 	args := baseArgs()
 	args = append(args,
 		"-re",
@@ -29,9 +29,7 @@ func BuildImageAudioSourceArgs(cfg *config.Config, audioPlaylist string, localOu
 		"-i", cfg.Fallback.ImageAudio.Image,
 		"-re",
 		"-stream_loop", "-1",
-		"-f", "concat",
-		"-safe", "0",
-		"-i", audioPlaylist,
+		"-i", cfg.Fallback.ImageAudio.AudioFile,
 	)
 	args = append(args, encodeArgs(cfg, "0:v:0", "1:a:0")...)
 	args = append(args, localTeeArgs(localOutputs)...)
