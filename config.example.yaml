@@ -1,0 +1,35 @@
+ingest:
+  listen: rtmp://0.0.0.0:1935/live/input
+
+outputs:
+  - rtmp://127.0.0.1:1936/live/out1
+  - rtmp://127.0.0.1:1937/live/out2
+
+fallback:
+  mode: image_audio
+  image_audio:
+    image: ./media/standby.png
+    audio_dir: ./media/audio
+  video_dir:
+    dir: ./media/videos
+
+encode:
+  width: 1280
+  height: 720
+  fps: 30
+  video_bitrate: 2500k
+  audio_bitrate: 128k
+  gop: 60
+  preset: veryfast
+
+timeouts:
+  no_progress: 10s
+  stop_grace: 5s
+
+retry:
+  recovery_wait: 5s
+  restart_wait: 2s
+
+ffmpeg:
+  path: ffmpeg
+  ffprobe_path: ffprobe
