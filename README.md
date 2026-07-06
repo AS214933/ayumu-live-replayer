@@ -17,19 +17,19 @@ ingest:
   listen: rtmp://0.0.0.0:1935/live
   auth:
     enabled: true
-    stream_key: change-me-stream-key
+    stream_key: "change-me-stream-key"
 
 outputs:
   - url: rtmp://example.com/live
     auth:
       enabled: true
-      stream_key: key1
+      stream_key: "key1?txSecret=example&txTime=example"
   - url: rtmp://example.net/live
     auth:
       enabled: true
       username: output-user
       password: output-password
-      stream_key: key2
+      stream_key: "key2"
 
 fallback:
   mode: image_audio
@@ -59,7 +59,7 @@ For the example above, the publisher must push to:
 rtmp://server-address:1935/live/change-me-stream-key
 ```
 
-The stream key may contain letters, numbers, `.`, `_`, `-`, and `~`. The key is redacted from process startup logs and FFmpeg stderr logs.
+The stream key is treated as a raw string and appended without URL escaping, so provider keys like `stream?txSecret=...&txTime=...` work as-is. Quote stream keys in YAML when they contain characters such as `?`, `&`, or `:`. The key is redacted from process startup logs and FFmpeg stderr logs.
 
 ## RTMP Output Auth
 
@@ -77,7 +77,7 @@ outputs:
   - url: rtmp://example.com/live
     auth:
       enabled: true
-      stream_key: key
+      stream_key: "key?txSecret=example&txTime=example"
       username: user
       password: password
 ```
@@ -88,7 +88,7 @@ The effective push URL becomes:
 rtmp://user:password@example.com/live/key
 ```
 
-If your provider only uses a stream key, omit `username` and `password`. Output stream keys and credentials are redacted from process startup logs and FFmpeg stderr logs.
+If your provider only uses a stream key, omit `username` and `password`. The stream key is treated as a raw string and appended without URL escaping. Output stream keys and credentials are redacted from process startup logs and FFmpeg stderr logs.
 
 ## Run
 

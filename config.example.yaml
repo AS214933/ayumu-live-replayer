@@ -2,19 +2,19 @@ ingest:
   listen: rtmp://0.0.0.0:1935/live
   auth:
     enabled: true
-    stream_key: change-me-stream-key
+    stream_key: "change-me-stream-key"
 
 outputs:
   - url: rtmp://127.0.0.1:1936/live
     auth:
       enabled: true
-      stream_key: output-stream-key-1
+      stream_key: "output-stream-key-1?txSecret=example&txTime=example"
   - url: rtmp://127.0.0.1:1937/live
     auth:
       enabled: true
       username: output-user
       password: output-password
-      stream_key: output-stream-key-2
+      stream_key: "output-stream-key-2"
 
 fallback:
   mode: image_audio

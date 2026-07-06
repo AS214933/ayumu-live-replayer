@@ -213,12 +213,6 @@ func (c *Config) Validate() ([]string, error) {
 		if c.Ingest.Auth.StreamKey == "" {
 			return warnings, errors.New("ingest.auth.stream_key is required when ingest.auth.enabled is true")
 		}
-		if !isSafeStreamKey(c.Ingest.Auth.StreamKey) {
-			return warnings, errors.New("ingest.auth.stream_key may only contain letters, numbers, '.', '_', '-', and '~'")
-		}
-		if _, err := url.ParseRequestURI(c.Ingest.ListenURL()); err != nil {
-			return warnings, fmt.Errorf("ingest.listen with stream key is invalid: %w", err)
-		}
 	}
 	if len(c.Outputs) == 0 {
 		return warnings, errors.New("outputs must contain at least one RTMP URL")
@@ -234,14 +228,8 @@ func (c *Config) Validate() ([]string, error) {
 			if output.Auth.StreamKey == "" && output.Auth.Username == "" && output.Auth.Password == "" {
 				return warnings, fmt.Errorf("outputs[%d].auth requires at least one of stream_key, username, or password when enabled", i)
 			}
-			if output.Auth.StreamKey != "" && !isSafeStreamKey(output.Auth.StreamKey) {
-				return warnings, fmt.Errorf("outputs[%d].auth.stream_key may only contain letters, numbers, '.', '_', '-', and '~'", i)
-			}
 			if output.Auth.Password != "" && output.Auth.Username == "" {
 				return warnings, fmt.Errorf("outputs[%d].auth.username is required when auth.password is set", i)
-			}
-			if _, err := url.ParseRequestURI(output.PushURL()); err != nil {
-				return warnings, fmt.Errorf("outputs[%d] with auth is invalid: %w", i, err)
 			}
 		}
 		pushURL := output.PushURL()
@@ -401,19 +389,11 @@ func (c *Config) SecretValues() []string {
 }
 
 func appendURLPathSegment(rawURL string, segment string) string {
-	parsed, err := url.Parse(rawURL)
-	if err != nil {
-		return strings.TrimRight(rawURL, "/") + "/" + segment
+	prefix, suffix := splitURLSuffix(rawURL)
+	if strings.HasSuffix(prefix, "/") || strings.HasPrefix(segment, "/") {
+		return strings.TrimRight(prefix, "/") + "/" + strings.TrimLeft(segment, "/") + suffix
 	}
-
-	basePath := strings.TrimRight(parsed.Path, "/")
-	if basePath == "" {
-		parsed.Path = "/" + segment
-	} else {
-		parsed.Path = basePath + "/" + segment
-	}
-	parsed.RawPath = ""
-	return parsed.String()
+	return prefix + "/" + segment + suffix
 }
 
 func setURLUser(rawURL string, username string, password string) string {
@@ -448,16 +428,10 @@ func appendSecretVariants(secrets []string, secret string) []string {
 	return secrets
 }
 
-func isSafeStreamKey(key string) bool {
-	for _, r := range key {
-		switch {
-		case r >= 'a' && r <= 'z':
-		case r >= 'A' && r <= 'Z':
-		case r >= '0' && r <= '9':
-		case r == '.', r == '_', r == '-', r == '~':
-		default:
-			return false
-		}
+func splitURLSuffix(rawURL string) (string, string) {
+	idx := strings.IndexAny(rawURL, "?#")
+	if idx < 0 {
+		return rawURL, ""
 	}
-	return true
+	return rawURL[:idx], rawURL[idx:]
 }

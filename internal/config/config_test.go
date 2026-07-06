@@ -85,7 +85,7 @@ ingest:
   listen: rtmp://0.0.0.0:1935/live
   auth:
     enabled: true
-    stream_key: secret_123
+    stream_key: "secret_123?txSecret=a&txTime=b"
 outputs:
   - rtmp://127.0.0.1/live/out
 fallback:
@@ -98,7 +98,7 @@ fallback:
 		t.Fatalf("Load() error = %v", err)
 	}
 
-	if got, want := cfg.Ingest.ListenURL(), "rtmp://0.0.0.0:1935/live/secret_123"; got != want {
+	if got, want := cfg.Ingest.ListenURL(), "rtmp://0.0.0.0:1935/live/secret_123?txSecret=a&txTime=b"; got != want {
 		t.Fatalf("ListenURL() = %q, want %q", got, want)
 	}
 	if got, want := cfg.Ingest.RedactedListenURL(), "rtmp://0.0.0.0:1935/live/***"; got != want {
@@ -106,12 +106,12 @@ fallback:
 	}
 }
 
-func TestIngestAuthRejectsUnsafeStreamKey(t *testing.T) {
-	_, _, err := Load([]byte(`
+func TestIngestAuthAcceptsRawStreamKey(t *testing.T) {
+	cfg, _, err := Load([]byte(`
 ingest:
   auth:
     enabled: true
-    stream_key: bad/key
+    stream_key: "bad/key?token=a+b&expires=1"
 outputs:
   - rtmp://127.0.0.1/live/out
 fallback:
@@ -120,11 +120,11 @@ fallback:
     image: standby.png
     audio_dir: audio
 `))
-	if err == nil {
-		t.Fatal("expected error")
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
 	}
-	if !strings.Contains(err.Error(), "ingest.auth.stream_key") {
-		t.Fatalf("unexpected error: %v", err)
+	if got, want := cfg.Ingest.ListenURL(), "rtmp://0.0.0.0:1935/live/input/bad/key?token=a+b&expires=1"; got != want {
+		t.Fatalf("ListenURL() = %q, want %q", got, want)
 	}
 }
 
@@ -134,7 +134,7 @@ outputs:
   - url: rtmp://push.example/live
     auth:
       enabled: true
-      stream_key: out_123
+      stream_key: "out_123?txSecret=a&txTime=b"
       username: alice
       password: p@ss
 fallback:
@@ -151,38 +151,38 @@ fallback:
 	}
 
 	output := cfg.Outputs[0]
-	if got, want := output.PushURL(), "rtmp://alice:p%40ss@push.example/live/out_123"; got != want {
+	if got, want := output.PushURL(), "rtmp://alice:p%40ss@push.example/live/out_123?txSecret=a&txTime=b"; got != want {
 		t.Fatalf("PushURL() = %q, want %q", got, want)
 	}
 	if got, want := output.RedactedPushURL(), "rtmp://***:***@push.example/live/***"; got != want {
 		t.Fatalf("RedactedPushURL() = %q, want %q", got, want)
 	}
 	secrets := strings.Join(cfg.SecretValues(), ",")
-	for _, want := range []string{"alice", "p@ss", "p%40ss", "out_123"} {
+	for _, want := range []string{"alice", "p@ss", "p%40ss", "out_123?txSecret=a&txTime=b"} {
 		if !strings.Contains(secrets, want) {
 			t.Fatalf("SecretValues() missing %q in %q", want, secrets)
 		}
 	}
 }
 
-func TestOutputAuthRejectsUnsafeStreamKey(t *testing.T) {
-	_, _, err := Load([]byte(`
+func TestOutputAuthAcceptsRawStreamKey(t *testing.T) {
+	cfg, _, err := Load([]byte(`
 outputs:
   - url: rtmp://push.example/live
     auth:
       enabled: true
-      stream_key: bad/key
+      stream_key: "bad/key?token=a+b&expires=1"
 fallback:
   mode: image_audio
   image_audio:
     image: standby.png
     audio_dir: audio
 `))
-	if err == nil {
-		t.Fatal("expected error")
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
 	}
-	if !strings.Contains(err.Error(), "outputs[0].auth.stream_key") {
-		t.Fatalf("unexpected error: %v", err)
+	if got, want := cfg.Outputs[0].PushURL(), "rtmp://push.example/live/bad/key?token=a+b&expires=1"; got != want {
+		t.Fatalf("PushURL() = %q, want %q", got, want)
 	}
 }
 
