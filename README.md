@@ -120,7 +120,9 @@ ffplay rtmp://127.0.0.1:1936/live/output-stream-key-1
 - A live FFmpeg listener waits on `ingest.listen`, or `ingest.listen` plus `ingest.auth.stream_key` when ingest auth is enabled.
 - When FFmpeg progress advances for the live listener, fallback is stopped and live output remains active.
 - If live FFmpeg exits or makes no progress for `timeouts.no_progress`, fallback restarts and the listener is created again.
-- Outputs use FFmpeg `tee` with FIFO recovery. A failed output should retry independently while other outputs continue, including authenticated output URLs.
+- Live/fallback source FFmpeg processes encode once to local UDP MPEG-TS streams.
+- Each RTMP output has its own FFmpeg worker process that reads one local UDP stream and pushes to that target.
+- A failed output worker restarts independently, so one bad RTMP target should not stop the source process or the other outputs.
 
 Switching is restart-based and may have a short reconnect gap. It is not frame-perfect seamless switching.
 

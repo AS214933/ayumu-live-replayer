@@ -18,27 +18,26 @@ func testConfig() *config.Config {
 	return cfg
 }
 
-func TestBuildTeeOutput(t *testing.T) {
-	got := BuildTeeOutput([]string{
-		"rtmp://127.0.0.1/live/a",
-		"rtmp://127.0.0.1/live/b",
+func TestBuildLocalTeeOutput(t *testing.T) {
+	got := BuildLocalTeeOutput([]string{
+		"udp://127.0.0.1:15000?pkt_size=1316",
+		"udp://127.0.0.1:15001?pkt_size=1316",
 	})
-	if !strings.Contains(got, "[f=flv:onfail=ignore]rtmp://127.0.0.1/live/a") {
+	if !strings.Contains(got, "[f=mpegts:onfail=ignore]udp://127.0.0.1:15000?pkt_size=1316") {
 		t.Fatalf("missing first output: %s", got)
 	}
-	if !strings.Contains(got, "|[f=flv:onfail=ignore]rtmp://127.0.0.1/live/b") {
+	if !strings.Contains(got, "|[f=mpegts:onfail=ignore]udp://127.0.0.1:15001?pkt_size=1316") {
 		t.Fatalf("missing tee separator/second output: %s", got)
 	}
 }
 
-func TestBuildLiveArgs(t *testing.T) {
-	args := strings.Join(BuildLiveArgs(testConfig()), " ")
+func TestBuildLiveSourceArgs(t *testing.T) {
+	args := strings.Join(BuildLiveSourceArgs(testConfig(), []string{"udp://127.0.0.1:15000?pkt_size=1316"}), " ")
 	for _, want := range []string{
 		"-listen 1",
 		"-progress pipe:1",
 		"-f tee",
-		"-use_fifo 1",
-		"attempt_recovery=1",
+		"[f=mpegts:onfail=ignore]udp://127.0.0.1:15000?pkt_size=1316",
 		"libx264",
 		"aac",
 	} {
@@ -54,7 +53,7 @@ func TestBuildLiveArgsUsesAuthenticatedIngestURL(t *testing.T) {
 	cfg.Ingest.Auth.Enabled = true
 	cfg.Ingest.Auth.StreamKey = "secret_123"
 
-	args := strings.Join(BuildLiveArgs(cfg), " ")
+	args := strings.Join(BuildLiveSourceArgs(cfg, []string{"udp://127.0.0.1:15000?pkt_size=1316"}), " ")
 	if !strings.Contains(args, "rtmp://0.0.0.0:1935/live/secret_123") {
 		t.Fatalf("args missing authenticated ingest URL: %s", args)
 	}
@@ -74,9 +73,12 @@ func TestBuildArgsUsesAuthenticatedOutputURL(t *testing.T) {
 		},
 	}
 
-	args := strings.Join(BuildLiveArgs(cfg), " ")
+	args := strings.Join(BuildOutputArgs("udp://127.0.0.1:15000?fifo_size=1000000&overrun_nonfatal=1", cfg.Outputs[0].PushURL()), " ")
 	if !strings.Contains(args, "rtmp://user:pass@push.example/live/stream_123") {
 		t.Fatalf("args missing authenticated output URL: %s", args)
+	}
+	if !strings.Contains(args, "-c copy") {
+		t.Fatalf("output worker should stream copy encoded local input: %s", args)
 	}
 }
 
@@ -89,12 +91,12 @@ func TestRedactText(t *testing.T) {
 
 func TestBuildFallbackArgs(t *testing.T) {
 	cfg := testConfig()
-	imageAudio := strings.Join(BuildImageAudioArgs(cfg, "audio.ffconcat"), " ")
+	imageAudio := strings.Join(BuildImageAudioSourceArgs(cfg, "audio.ffconcat", []string{"udp://127.0.0.1:15000?pkt_size=1316"}), " ")
 	if !strings.Contains(imageAudio, "-loop 1") || !strings.Contains(imageAudio, "-stream_loop -1") {
 		t.Fatalf("image audio args missing loop controls: %s", imageAudio)
 	}
 
-	video := strings.Join(BuildVideoDirArgs(cfg, "video.ffconcat"), " ")
+	video := strings.Join(BuildVideoDirSourceArgs(cfg, "video.ffconcat", []string{"udp://127.0.0.1:15000?pkt_size=1316"}), " ")
 	if !strings.Contains(video, "-f concat") || !strings.Contains(video, "video.ffconcat") {
 		t.Fatalf("video args missing concat input: %s", video)
 	}

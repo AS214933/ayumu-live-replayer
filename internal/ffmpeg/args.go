@@ -4,12 +4,11 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/xiexilin/ayumu-live-replayer/internal/config"
 )
 
-func BuildLiveArgs(cfg *config.Config) []string {
+func BuildLiveSourceArgs(cfg *config.Config, localOutputs []string) []string {
 	args := baseArgs()
 	args = append(args,
 		"-listen", "1",
@@ -17,11 +16,11 @@ func BuildLiveArgs(cfg *config.Config) []string {
 		"-i", cfg.Ingest.ListenURL(),
 	)
 	args = append(args, encodeArgs(cfg, "0:v:0", "0:a:0?")...)
-	args = append(args, teeArgs(cfg)...)
+	args = append(args, localTeeArgs(localOutputs)...)
 	return args
 }
 
-func BuildImageAudioArgs(cfg *config.Config, audioPlaylist string) []string {
+func BuildImageAudioSourceArgs(cfg *config.Config, audioPlaylist string, localOutputs []string) []string {
 	args := baseArgs()
 	args = append(args,
 		"-re",
@@ -35,11 +34,11 @@ func BuildImageAudioArgs(cfg *config.Config, audioPlaylist string) []string {
 		"-i", audioPlaylist,
 	)
 	args = append(args, encodeArgs(cfg, "0:v:0", "1:a:0")...)
-	args = append(args, teeArgs(cfg)...)
+	args = append(args, localTeeArgs(localOutputs)...)
 	return args
 }
 
-func BuildVideoDirArgs(cfg *config.Config, videoPlaylist string) []string {
+func BuildVideoDirSourceArgs(cfg *config.Config, videoPlaylist string, localOutputs []string) []string {
 	args := baseArgs()
 	args = append(args,
 		"-re",
@@ -49,14 +48,29 @@ func BuildVideoDirArgs(cfg *config.Config, videoPlaylist string) []string {
 		"-i", videoPlaylist,
 	)
 	args = append(args, encodeArgs(cfg, "0:v:0", "0:a:0?")...)
-	args = append(args, teeArgs(cfg)...)
+	args = append(args, localTeeArgs(localOutputs)...)
 	return args
 }
 
-func BuildTeeOutput(outputs []string) string {
+func BuildOutputArgs(inputURL string, outputURL string) []string {
+	args := baseArgs()
+	args = append(args,
+		"-fflags", "+genpts",
+		"-i", inputURL,
+		"-map", "0:v:0",
+		"-map", "0:a:0?",
+		"-c", "copy",
+		"-flvflags", "no_duration_filesize",
+		"-f", "flv",
+		outputURL,
+	)
+	return args
+}
+
+func BuildLocalTeeOutput(outputs []string) string {
 	parts := make([]string, 0, len(outputs))
 	for _, output := range outputs {
-		parts = append(parts, "[f=flv:onfail=ignore]"+escapeTeeURL(output))
+		parts = append(parts, "[f=mpegts:onfail=ignore]"+escapeTeeURL(output))
 	}
 	return strings.Join(parts, "|")
 }
@@ -101,28 +115,11 @@ func encodeArgs(cfg *config.Config, videoMap string, audioMap string) []string {
 	return args
 }
 
-func teeArgs(cfg *config.Config) []string {
+func localTeeArgs(outputs []string) []string {
 	return []string{
 		"-f", "tee",
-		"-use_fifo", "1",
-		"-fifo_options", fifoOptions(cfg.Retry.RecoveryWait.Duration),
-		BuildTeeOutput(cfg.OutputPushURLs()),
+		BuildLocalTeeOutput(outputs),
 	}
-}
-
-func fifoOptions(recoveryWait time.Duration) string {
-	wait := recoveryWait.Seconds()
-	if wait <= 0 {
-		wait = 5
-	}
-	return strings.Join([]string{
-		"attempt_recovery=1",
-		"recover_any_error=1",
-		"restart_with_keyframe=1",
-		"drop_pkts_on_overflow=1",
-		"queue_size=120",
-		"recovery_wait_time=" + strconv.FormatFloat(wait, 'f', -1, 64),
-	}, ":")
 }
 
 func bitrateBufSize(videoBitrate string) string {

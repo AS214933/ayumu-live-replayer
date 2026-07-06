@@ -27,16 +27,16 @@ func (s *Supervisor) Run(ctx context.Context) error {
 	}
 	defer os.RemoveAll(tempDir)
 
-	var fallback *ffmpeg.Process
-	var live *ffmpeg.Process
+	var fallback *streamGroup
+	var live *streamGroup
 
 	stopAll := func() {
 		if live != nil {
-			_ = live.Stop(s.cfg.Timeouts.StopGrace.Duration)
+			live.Stop(s.cfg.Timeouts.StopGrace.Duration)
 			live = nil
 		}
 		if fallback != nil {
-			_ = fallback.Stop(s.cfg.Timeouts.StopGrace.Duration)
+			fallback.Stop(s.cfg.Timeouts.StopGrace.Duration)
 			fallback = nil
 		}
 	}
@@ -46,15 +46,13 @@ func (s *Supervisor) Run(ctx context.Context) error {
 		if fallback != nil {
 			return nil
 		}
-		args, err := buildFallbackArgs(s.cfg, tempDir)
-		if err != nil {
-			return fmt.Errorf("build fallback args: %w", err)
-		}
-		proc, err := ffmpeg.StartProcess(ctx, "fallback", s.cfg.FFmpeg.FFmpegPath, args, s.logger, nil, s.cfg.SecretValues()...)
+		group, err := startStreamGroup(ctx, "fallback", s.cfg, s.logger, func(localOutputs []string) ([]string, error) {
+			return buildFallbackSourceArgs(s.cfg, tempDir, localOutputs)
+		}, nil, true)
 		if err != nil {
 			return fmt.Errorf("start fallback: %w", err)
 		}
-		fallback = proc
+		fallback = group
 		return nil
 	}
 
@@ -62,7 +60,7 @@ func (s *Supervisor) Run(ctx context.Context) error {
 		if fallback == nil {
 			return
 		}
-		_ = fallback.Stop(s.cfg.Timeouts.StopGrace.Duration)
+		fallback.Stop(s.cfg.Timeouts.StopGrace.Duration)
 		fallback = nil
 	}
 
@@ -76,19 +74,20 @@ func (s *Supervisor) Run(ctx context.Context) error {
 		}
 
 		progress := make(chan ffmpeg.ProgressEvent, 64)
-		liveArgs := ffmpeg.BuildLiveArgs(s.cfg)
-		liveProc, err := ffmpeg.StartProcess(ctx, "live-listener", s.cfg.FFmpeg.FFmpegPath, liveArgs, s.logger, progress, s.cfg.SecretValues()...)
+		liveGroup, err := startStreamGroup(ctx, "live", s.cfg, s.logger, func(localOutputs []string) ([]string, error) {
+			return ffmpeg.BuildLiveSourceArgs(s.cfg, localOutputs), nil
+		}, progress, false)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil
 			}
-			s.logger.Printf("WARN: start live listener: %v", err)
+			s.logger.Printf("WARN: start live source: %v", err)
 			if err := sleepContext(ctx, s.cfg.Retry.RestartWait.Duration); err != nil {
 				return nil
 			}
 			continue
 		}
-		live = liveProc
+		live = liveGroup
 
 		liveActive := false
 		lastProgress := time.Time{}
@@ -106,9 +105,11 @@ func (s *Supervisor) Run(ctx context.Context) error {
 					liveActive = true
 					s.logger.Printf("live input detected; switching outputs to live")
 					stopFallback()
+					live.StartOutputs(ctx)
 				}
 			case err := <-live.Done():
 				ticker.Stop()
+				live.stopOutputs(s.cfg.Timeouts.StopGrace.Duration)
 				live = nil
 				if liveActive {
 					s.logger.Printf("live process ended; switching back to fallback: %v", err)
@@ -123,6 +124,7 @@ func (s *Supervisor) Run(ctx context.Context) error {
 				if fallback != nil {
 					select {
 					case err := <-fallback.Done():
+						fallback.stopOutputs(s.cfg.Timeouts.StopGrace.Duration)
 						fallback = nil
 						if !liveActive {
 							s.logger.Printf("WARN: fallback exited; restarting: %v", err)
@@ -131,14 +133,18 @@ func (s *Supervisor) Run(ctx context.Context) error {
 							}
 						}
 					default:
+						fallback.RestartExitedOutputs(ctx)
 					}
 				}
 
+				if liveActive && live != nil {
+					live.RestartExitedOutputs(ctx)
+				}
 				if liveActive && !lastProgress.IsZero() && time.Since(lastProgress) > s.cfg.Timeouts.NoProgress.Duration {
 					ticker.Stop()
 					s.logger.Printf("live no-progress timeout after %s; switching back to fallback", s.cfg.Timeouts.NoProgress.Duration)
 					if live != nil {
-						_ = live.Stop(s.cfg.Timeouts.StopGrace.Duration)
+						live.Stop(s.cfg.Timeouts.StopGrace.Duration)
 						live = nil
 					}
 					if err := startFallback(); err != nil {

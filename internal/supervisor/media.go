@@ -40,7 +40,7 @@ func ValidateMedia(cfg *config.Config) error {
 	return nil
 }
 
-func buildFallbackArgs(cfg *config.Config, tempDir string) ([]string, error) {
+func buildFallbackSourceArgs(cfg *config.Config, tempDir string, localOutputs []string) ([]string, error) {
 	switch cfg.Fallback.Mode {
 	case config.FallbackImageAudio:
 		files, err := ffmpeg.ScanSupportedFiles(cfg.Fallback.ImageAudio.AudioDir, ffmpeg.SupportedAudioExts)
@@ -51,7 +51,7 @@ func buildFallbackArgs(cfg *config.Config, tempDir string) ([]string, error) {
 		if err := ffmpeg.WriteConcatPlaylist(files, playlist); err != nil {
 			return nil, err
 		}
-		return ffmpeg.BuildImageAudioArgs(cfg, playlist), nil
+		return ffmpeg.BuildImageAudioSourceArgs(cfg, playlist, localOutputs), nil
 	case config.FallbackVideoDir:
 		files, err := ffmpeg.ScanSupportedFiles(cfg.Fallback.VideoDir.Dir, ffmpeg.SupportedVideoExts)
 		if err != nil {
@@ -61,7 +61,7 @@ func buildFallbackArgs(cfg *config.Config, tempDir string) ([]string, error) {
 		if err := ffmpeg.WriteConcatPlaylist(files, playlist); err != nil {
 			return nil, err
 		}
-		return ffmpeg.BuildVideoDirArgs(cfg, playlist), nil
+		return ffmpeg.BuildVideoDirSourceArgs(cfg, playlist, localOutputs), nil
 	default:
 		return nil, fmt.Errorf("unsupported fallback mode: %s", cfg.Fallback.Mode)
 	}
